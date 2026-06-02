@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Linebreak — Poetry Critique</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== SETTINGS MODAL ===== -->
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Settings</h2>
+        <button class="modal-close" id="close-settings" aria-label="Close settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="api-key-input">OpenAI API Key</label>
+          <div class="key-input-row">
+            <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off" spellcheck="false">
+            <button id="toggle-key-visibility" class="icon-btn" aria-label="Toggle key visibility">
+              <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <p class="field-hint">Stored only in your browser's localStorage. Sent exclusively to the API endpoint you specify below.</p>
+        </div>
+        <div class="field-group">
+          <label for="model-select">Model</label>
+          <select id="model-select">
+            <option value="gpt-4o">GPT-4o — best quality</option>
+            <option value="gpt-4o-mini">GPT-4o Mini — faster &amp; cheaper</option>
+            <option value="gpt-4-turbo">GPT-4 Turbo</option>
+            <option value="gpt-3.5-turbo">GPT-3.5 Turbo — budget</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="base-url-input">API Base URL <span class="field-optional">(optional)</span></label>
+          <input type="text" id="base-url-input" placeholder="https://api.openai.com/v1" spellcheck="false">
+          <p class="field-hint">Leave blank for OpenAI. Use a custom URL for compatible providers such as OpenRouter or Together AI.</p>
+        </div>
+        <div class="modal-actions">
+          <button id="save-settings" class="btn-primary">
+            <span id="save-label">Save Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== INPUT VIEW ===== -->
+  <div id="input-view" class="view">
+    <header class="input-header">
+      <button id="open-settings" class="settings-btn" aria-label="Open settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        Settings
+      </button>
+    </header>
+
+    <main class="input-main">
+      <div class="hero">
+        <p class="eyebrow">Poetry Critique</p>
+        <h1 class="site-title">LINEBREAK</h1>
+        <p class="subtitle">Submit your verse. Receive judgment worthy of the muses.</p>
+      </div>
+
+      <div class="input-card">
+        <textarea
+          id="poem-input"
+          placeholder="Paste or type your poem here…"
+          aria-label="Enter your poem"
+          spellcheck="false"
+        ></textarea>
+        <div class="textarea-footer">
+          <div class="textarea-meta">
+            <span id="word-count">0 words</span>
+            <span class="meta-dot">·</span>
+            <span id="line-count">0 lines</span>
+          </div>
+          <div id="no-key-warning" class="no-key-warning" hidden>
+            No API key. <button class="text-btn" id="open-settings-inline">Add one in Settings →</button>
+          </div>
+          <button id="analyse-btn" class="analyse-btn" disabled>ANALYSE</button>
+        </div>
+      </div>
+    </main>
+
+    <div class="input-ornament" aria-hidden="true">
+      <span>— ✦ —</span>
+    </div>
+  </div>
+
+  <!-- ===== LOADING VIEW ===== -->
+  <div id="loading-view" class="view loading-view" hidden>
+    <div class="loading-inner">
+      <div class="spinner-ring"></div>
+      <p class="loading-text" id="loading-text">Reading your verse…</p>
+      <p class="loading-sub">The muses are deliberating.</p>
+    </div>
+  </div>
+
+  <!-- ===== RESULTS VIEW ===== -->
+  <div id="results-view" class="view" hidden>
+    <header class="results-header">
+      <button id="back-btn" class="back-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        New Poem
+      </button>
+      <p class="results-brand">LINEBREAK</p>
+    </header>
+
+    <main class="results-main">
+
+      <!-- Title & Genre -->
+      <section class="results-hero">
+        <p id="genre-guess" class="genre-tag"></p>
+        <h2 id="title-guess" class="poem-title"></h2>
+      </section>
+
+      <!-- Overall Score -->
+      <section class="overall-score-section">
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="50"/>
+            <circle class="ring-fill" id="score-ring-fill" cx="60" cy="60" r="50"/>
+          </svg>
+          <div class="score-ring-label">
+            <span id="overall-score-display" class="score-number">—</span>
+            <span class="score-denom">/10</span>
+          </div>
+        </div>
+        <p class="overall-label">Overall Score</p>
+      </section>
+
+      <!-- Sub-scores -->
+      <section class="subscores-section">
+        <div id="subscores-grid" class="subscores-grid"></div>
+      </section>
+
+      <!-- Critique -->
+      <section class="analysis-section">
+        <h3 class="section-heading"><span>Critique</span></h3>
+        <p id="analysis-text" class="analysis-text"></p>
+      </section>
+
+      <!-- Strengths -->
+      <section class="verdict-section">
+        <h3 class="section-heading"><span>Strengths</span></h3>
+        <ul id="strengths-list" class="verdict-list strengths-list"></ul>
+      </section>
+
+      <!-- Considerations -->
+      <section class="verdict-section">
+        <h3 class="section-heading"><span>To Consider</span></h3>
+        <ul id="considerations-list" class="verdict-list considerations-list"></ul>
+      </section>
+
+      <!-- Kindred Voices -->
+      <section class="kindred-section">
+        <h3 class="section-heading"><span>Kindred Voices</span></h3>
+        <div id="kindred-grid" class="kindred-grid"></div>
+      </section>
+
+      <div class="results-ornament" aria-hidden="true">— ✦ —</div>
+
+    </main>
+  </div>
+
+  <!-- ===== ERROR TOAST ===== -->
+  <div id="error-toast" class="error-toast" hidden role="alert">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span id="error-message"></span>
+    <button id="dismiss-error" aria-label="Dismiss error">✕</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
