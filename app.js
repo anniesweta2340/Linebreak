@@ -1,15 +1,32 @@
 /* ============================================================
    LINEBREAK — app.js
-   Poetry critique app powered by OpenAI-compatible APIs
+   Supports OpenAI and Anthropic APIs
    ============================================================ */
 
 'use strict';
 
 // ----- Storage keys -----
 const KEY = {
-  apiKey:  'linebreak_api_key',
-  model:   'linebreak_model',
-  baseUrl: 'linebreak_base_url',
+  provider:     'linebreak_provider',
+  openaiKey:    'linebreak_openai_key',
+  anthropicKey: 'linebreak_anthropic_key',
+  model:        'linebreak_model',
+  baseUrl:      'linebreak_base_url',
+};
+
+// ----- Model lists per provider -----
+const MODELS = {
+  openai: [
+    { value: 'gpt-4o',           label: 'GPT-4o — best quality'     },
+    { value: 'gpt-4o-mini',      label: 'GPT-4o Mini — fast & cheap'},
+    { value: 'gpt-4-turbo',      label: 'GPT-4 Turbo'               },
+    { value: 'gpt-3.5-turbo',    label: 'GPT-3.5 Turbo — budget'    },
+  ],
+  anthropic: [
+    { value: 'claude-opus-4-8',          label: 'Claude Opus 4 — most capable' },
+    { value: 'claude-sonnet-4-6',        label: 'Claude Sonnet 4 — balanced'   },
+    { value: 'claude-haiku-4-5-20251001',label: 'Claude Haiku 4 — fastest'     },
+  ],
 };
 
 // ----- DOM helpers -----
@@ -21,7 +38,7 @@ const DOM = {
   loadingView:  el('loading-view'),
   resultsView:  el('results-view'),
 
-  // Input
+  // Input page
   poemInput:    el('poem-input'),
   wordCount:    el('word-count'),
   lineCount:    el('line-count'),
@@ -41,20 +58,25 @@ const DOM = {
   kindredGrid:         el('kindred-grid'),
 
   // Settings
-  settingsModal:        el('settings-modal'),
-  apiKeyInput:          el('api-key-input'),
-  modelSelect:          el('model-select'),
-  baseUrlInput:         el('base-url-input'),
-  saveSettingsBtn:      el('save-settings'),
-  saveLabel:            el('save-label'),
-  toggleKeyVisibility:  el('toggle-key-visibility'),
+  settingsModal:      el('settings-modal'),
+  providerToggle:     el('provider-toggle'),
+  openaiKeyInput:     el('openai-key-input'),
+  anthropicKeyInput:  el('anthropic-key-input'),
+  modelSelect:        el('model-select'),
+  baseUrlGroup:       el('base-url-group'),
+  baseUrlInput:       el('base-url-input'),
+  saveSettingsBtn:    el('save-settings'),
+  saveLabel:          el('save-label'),
 
   // Error
   errorToast:   el('error-toast'),
   errorMessage: el('error-message'),
 };
 
-// ----- Loading messages -----
+// =====================================================
+// LOADING MESSAGES
+// =====================================================
+
 const LOADING_LINES = [
   'Reading your verse…',
   'Weighing each syllable…',
@@ -64,26 +86,6 @@ const LOADING_LINES = [
   'Listening for the music…',
 ];
 let loadingInterval = null;
-
-// =====================================================
-// VIEW MANAGEMENT
-// =====================================================
-
-function showView(name) {
-  DOM.inputView.hidden   = name !== 'input';
-  DOM.loadingView.hidden = name !== 'loading';
-  DOM.resultsView.hidden = name !== 'results';
-
-  if (name === 'loading') {
-    startLoadingMessages();
-  } else {
-    stopLoadingMessages();
-  }
-
-  if (name === 'results') {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-}
 
 function startLoadingMessages() {
   let i = 0;
@@ -95,22 +97,48 @@ function startLoadingMessages() {
 }
 
 function stopLoadingMessages() {
-  if (loadingInterval) {
-    clearInterval(loadingInterval);
-    loadingInterval = null;
-  }
+  clearInterval(loadingInterval);
+  loadingInterval = null;
+}
+
+// =====================================================
+// VIEW MANAGEMENT
+// =====================================================
+
+function showView(name) {
+  DOM.inputView.hidden   = name !== 'input';
+  DOM.loadingView.hidden = name !== 'loading';
+  DOM.resultsView.hidden = name !== 'results';
+
+  if (name === 'loading') startLoadingMessages();
+  else stopLoadingMessages();
+
+  if (name === 'results') window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // =====================================================
 // SETTINGS
 // =====================================================
 
+function activeProvider() {
+  return localStorage.getItem(KEY.provider) || 'openai';
+}
+
 function openSettings() {
-  DOM.apiKeyInput.value  = localStorage.getItem(KEY.apiKey)  || '';
-  DOM.modelSelect.value  = localStorage.getItem(KEY.model)   || 'gpt-4o';
-  DOM.baseUrlInput.value = localStorage.getItem(KEY.baseUrl) || '';
+  // Populate fields from storage
+  DOM.openaiKeyInput.value    = localStorage.getItem(KEY.openaiKey)    || '';
+  DOM.anthropicKeyInput.value = localStorage.getItem(KEY.anthropicKey) || '';
+  DOM.baseUrlInput.value      = localStorage.getItem(KEY.baseUrl)      || '';
+
+  // Sync provider toggle UI
+  syncProviderToggle(activeProvider());
+  // Populate model list for current provider, restoring saved value
+  populateModels(activeProvider(), localStorage.getItem(KEY.model));
+
   DOM.settingsModal.hidden = false;
-  DOM.apiKeyInput.focus();
+  // Focus the relevant key input
+  const provider = activeProvider();
+  (provider === 'anthropic' ? DOM.anthropicKeyInput : DOM.openaiKeyInput).focus();
 }
 
 function closeSettings() {
@@ -118,14 +146,13 @@ function closeSettings() {
 }
 
 function saveSettings() {
-  const trimKey = DOM.apiKeyInput.value.trim();
-  const trimUrl = DOM.baseUrlInput.value.trim();
+  const provider = activeProvider();
+  localStorage.setItem(KEY.provider,     provider);
+  localStorage.setItem(KEY.openaiKey,    DOM.openaiKeyInput.value.trim());
+  localStorage.setItem(KEY.anthropicKey, DOM.anthropicKeyInput.value.trim());
+  localStorage.setItem(KEY.model,        DOM.modelSelect.value);
+  localStorage.setItem(KEY.baseUrl,      DOM.baseUrlInput.value.trim());
 
-  localStorage.setItem(KEY.apiKey,  trimKey);
-  localStorage.setItem(KEY.model,   DOM.modelSelect.value);
-  localStorage.setItem(KEY.baseUrl, trimUrl);
-
-  // Brief "Saved ✓" feedback
   DOM.saveLabel.textContent = 'Saved ✓';
   DOM.saveSettingsBtn.classList.add('saved');
   setTimeout(() => {
@@ -137,21 +164,67 @@ function saveSettings() {
   refreshKeyWarning();
 }
 
+// Sync which provider button is highlighted and show/hide base-url
+function syncProviderToggle(provider) {
+  DOM.providerToggle.querySelectorAll('.provider-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.provider === provider);
+  });
+  // Base URL only makes sense for OpenAI-compatible endpoints
+  DOM.baseUrlGroup.classList.toggle('hidden', provider === 'anthropic');
+}
+
+// Populate model <select> for a given provider, optionally restoring a saved value
+function populateModels(provider, savedValue) {
+  const options = MODELS[provider] || MODELS.openai;
+  DOM.modelSelect.innerHTML = '';
+  options.forEach(({ value, label }) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = label;
+    DOM.modelSelect.appendChild(opt);
+  });
+  // Restore saved model if it belongs to this provider's list
+  if (savedValue && options.some(o => o.value === savedValue)) {
+    DOM.modelSelect.value = savedValue;
+  }
+}
+
 function refreshKeyWarning() {
-  const hasKey = !!localStorage.getItem(KEY.apiKey);
+  const provider = activeProvider();
+  const hasKey = provider === 'anthropic'
+    ? !!localStorage.getItem(KEY.anthropicKey)
+    : !!localStorage.getItem(KEY.openaiKey);
   DOM.noKeyWarning.hidden = hasKey;
 }
 
-// Toggle API key field visibility
-let keyVisible = false;
-DOM.toggleKeyVisibility.addEventListener('click', () => {
-  keyVisible = !keyVisible;
-  DOM.apiKeyInput.type = keyVisible ? 'text' : 'password';
-  const svg = DOM.toggleKeyVisibility.querySelector('svg');
-  svg.innerHTML = keyVisible
-    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
-    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+// Provider toggle click handler (inside settings modal)
+DOM.providerToggle.addEventListener('click', e => {
+  const btn = e.target.closest('.provider-btn');
+  if (!btn) return;
+  const provider = btn.dataset.provider;
+  // Persist immediately so activeProvider() returns the right value
+  localStorage.setItem(KEY.provider, provider);
+  syncProviderToggle(provider);
+  // Switch model list; try to keep a sensible default
+  populateModels(provider, null);
 });
+
+// Key visibility toggles
+wireKeyToggle('toggle-openai-key',    DOM.openaiKeyInput);
+wireKeyToggle('toggle-anthropic-key', DOM.anthropicKeyInput);
+
+function wireKeyToggle(btnId, inputEl) {
+  const btn = el(btnId);
+  let visible = false;
+  btn.addEventListener('click', () => {
+    visible = !visible;
+    inputEl.type = visible ? 'text' : 'password';
+    btn.querySelector('svg').innerHTML = visible ? SVG_EYE_OFF : SVG_EYE_ON;
+  });
+}
+
+const SVG_EYE_ON  = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+const SVG_EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
 
 // =====================================================
 // POEM METADATA
@@ -168,13 +241,11 @@ function updateMeta() {
 
   DOM.wordCount.textContent = `${words} word${words !== 1 ? 's' : ''}`;
   DOM.lineCount.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
-
-  // Enable button only when there's meaningful content
-  DOM.analyseBtn.disabled = text.trim().length < 10;
+  DOM.analyseBtn.disabled   = text.trim().length < 10;
 }
 
 // =====================================================
-// PROMPT & API CALL
+// PROMPTS
 // =====================================================
 
 function buildSystemPrompt() {
@@ -182,7 +253,7 @@ function buildSystemPrompt() {
 }
 
 function buildUserPrompt(poem) {
-  return `Analyse the following poem. Return a single valid JSON object with no markdown code fences, no surrounding text — just the raw JSON. Use this exact structure:
+  return `Analyse the following poem. Return a single valid JSON object with no markdown code fences, no surrounding text — just raw JSON. Use this exact structure:
 
 {
   "titleGuess": "a poetic title you would give this work if it were untitled",
@@ -194,7 +265,7 @@ function buildUserPrompt(poem) {
     "intentionality": <integer 1–10>,
     "mood": <integer 1–10>
   },
-  "analysis": "3–5 sentences. Be specific to this poem's actual lines, images, and word choices. Honest about weaknesses. No generic praise.",
+  "analysis": "3–5 sentences specific to this poem's actual lines, images, and word choices. Honest about weaknesses. No generic praise.",
   "strengths": ["specific strength referencing the poem", "another specific strength", "a third"],
   "considerations": ["a specific suggestion for improvement", "another consideration", "a third"],
   "kindredVoices": [
@@ -208,14 +279,23 @@ Poem:
 ${poem}`;
 }
 
-async function fetchAnalysis(poem) {
-  const apiKey  = localStorage.getItem(KEY.apiKey);
-  const model   = localStorage.getItem(KEY.model)   || 'gpt-4o';
-  const rawBase = localStorage.getItem(KEY.baseUrl)  || '';
-  const baseUrl = rawBase ? rawBase.replace(/\/+$/, '') : 'https://api.openai.com/v1';
+// =====================================================
+// API CALLS
+// =====================================================
 
-  // Only pass response_format for known OpenAI endpoints (not all providers support it)
-  const isOpenAI = !rawBase || rawBase.includes('openai.com');
+async function fetchAnalysis(poem) {
+  const provider = activeProvider();
+  return provider === 'anthropic'
+    ? fetchAnthropic(poem)
+    : fetchOpenAI(poem);
+}
+
+async function fetchOpenAI(poem) {
+  const apiKey  = localStorage.getItem(KEY.openaiKey);
+  const model   = localStorage.getItem(KEY.model) || 'gpt-4o';
+  const rawBase = localStorage.getItem(KEY.baseUrl) || '';
+  const baseUrl = rawBase ? rawBase.replace(/\/+$/, '') : 'https://api.openai.com/v1';
+  const isOpenAIDomain = !rawBase || rawBase.includes('openai.com');
 
   const body = {
     model,
@@ -227,9 +307,8 @@ async function fetchAnalysis(poem) {
     max_tokens:  1400,
   };
 
-  if (isOpenAI) {
-    body.response_format = { type: 'json_object' };
-  }
+  // json_object mode is supported on OpenAI endpoints (not all third-party providers)
+  if (isOpenAIDomain) body.response_format = { type: 'json_object' };
 
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -241,32 +320,73 @@ async function fetchAnalysis(poem) {
   });
 
   if (!response.ok) {
-    let errMsg = `API error ${response.status}`;
-    try {
-      const errBody = await response.json();
-      if (errBody?.error?.message) errMsg = errBody.error.message;
-    } catch (_) { /* ignore parse error */ }
+    const errMsg = await extractErrorMessage(response, 'openai');
     throw new Error(errMsg);
   }
 
   const data = await response.json();
   const raw  = data?.choices?.[0]?.message?.content;
-  if (!raw) throw new Error('The API returned an empty response. Please try again.');
-
+  if (!raw) throw new Error('OpenAI returned an empty response. Please try again.');
   return parseJSON(raw);
 }
 
+async function fetchAnthropic(poem) {
+  const apiKey = localStorage.getItem(KEY.anthropicKey);
+  const model  = localStorage.getItem(KEY.model) || 'claude-sonnet-4-6';
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type':                          'application/json',
+      'x-api-key':                             apiKey,
+      'anthropic-version':                     '2023-06-01',
+      // Required header for direct browser access to the Anthropic API
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens:  1400,
+      temperature: 0.72,
+      system:      buildSystemPrompt(),
+      messages: [
+        { role: 'user', content: buildUserPrompt(poem) },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    const errMsg = await extractErrorMessage(response, 'anthropic');
+    throw new Error(errMsg);
+  }
+
+  const data = await response.json();
+  const raw  = data?.content?.[0]?.text;
+  if (!raw) throw new Error('Anthropic returned an empty response. Please try again.');
+  return parseJSON(raw);
+}
+
+// Extract a readable error message from a failed response
+async function extractErrorMessage(response, provider) {
+  try {
+    const body = await response.json();
+    // OpenAI format: { error: { message } }
+    // Anthropic format: { error: { message } }
+    return body?.error?.message || `${provider === 'anthropic' ? 'Anthropic' : 'OpenAI'} API error ${response.status}`;
+  } catch (_) {
+    return `API error ${response.status}`;
+  }
+}
+
 function parseJSON(raw) {
-  // Direct parse first
   try { return JSON.parse(raw); } catch (_) { /* fall through */ }
 
-  // Extract JSON object from surrounding text (some models add markdown fences)
+  // Some models wrap the JSON in markdown code fences despite instructions
   const match = raw.match(/\{[\s\S]*\}/);
   if (match) {
     try { return JSON.parse(match[0]); } catch (_) { /* fall through */ }
   }
 
-  throw new Error('Could not parse the response as JSON. The model may have returned unexpected formatting. Try again.');
+  throw new Error('Could not parse the response as JSON. The model may have returned unexpected text. Please try again.');
 }
 
 // =====================================================
@@ -281,9 +401,11 @@ async function handleAnalyse() {
     return;
   }
 
-  const apiKey = localStorage.getItem(KEY.apiKey);
-  if (!apiKey) {
-    showError('No API key found — please add one in Settings before analysing.');
+  const provider = activeProvider();
+  const keyStorageKey = provider === 'anthropic' ? KEY.anthropicKey : KEY.openaiKey;
+  if (!localStorage.getItem(keyStorageKey)) {
+    const name = provider === 'anthropic' ? 'Anthropic' : 'OpenAI';
+    showError(`No ${name} API key found — please add one in Settings before analysing.`);
     openSettings();
     return;
   }
@@ -305,30 +427,24 @@ async function handleAnalyse() {
 // =====================================================
 
 const SCORE_DEFS = [
-  { key: 'diction',        label: 'Diction'       },
-  { key: 'flow',           label: 'Flow'          },
-  { key: 'intentionality', label: 'Intentionality'},
-  { key: 'mood',           label: 'Mood'          },
+  { key: 'diction',        label: 'Diction'        },
+  { key: 'flow',           label: 'Flow'           },
+  { key: 'intentionality', label: 'Intentionality' },
+  { key: 'mood',           label: 'Mood'           },
 ];
 
-// Circumference for r=50: 2π×50 ≈ 314.159
-const CIRC = 2 * Math.PI * 50;
+const CIRC = 2 * Math.PI * 50; // circumference for r=50
 
 function renderResults(data) {
-  // Title & genre
   DOM.titleGuess.textContent = sanitize(data.titleGuess || 'Untitled');
   DOM.genreGuess.textContent = sanitize(data.genreGuess || '');
 
-  // Overall score ring
   const overall = parseFloat(data.overallScore) || 0;
   DOM.overallScoreDisplay.textContent = overall.toFixed(1);
-  // Animate ring on next frame so transition fires
   requestAnimationFrame(() => {
-    const offset = CIRC - (Math.min(overall, 10) / 10) * CIRC;
-    DOM.scoreRingFill.style.strokeDashoffset = offset;
+    DOM.scoreRingFill.style.strokeDashoffset = CIRC - (Math.min(overall, 10) / 10) * CIRC;
   });
 
-  // Sub-score cards
   DOM.subscoresGrid.innerHTML = '';
   SCORE_DEFS.forEach(({ key, label }) => {
     const score = Math.min(10, Math.max(0, parseInt(data.scores?.[key]) || 0));
@@ -339,36 +455,25 @@ function renderResults(data) {
       <p class="subscore-value">${score}<sup>/10</sup></p>
       <div class="score-bar" role="progressbar" aria-valuenow="${score}" aria-valuemin="0" aria-valuemax="10" aria-label="${label} score">
         <div class="score-bar-fill" data-target="${score * 10}%"></div>
-      </div>
-    `;
+      </div>`;
     DOM.subscoresGrid.appendChild(card);
   });
 
-  // Animate score bars after render
   requestAnimationFrame(() => {
-    document.querySelectorAll('.score-bar-fill').forEach(bar => {
-      bar.style.width = bar.dataset.target;
-    });
+    document.querySelectorAll('.score-bar-fill').forEach(b => { b.style.width = b.dataset.target; });
   });
 
-  // Analysis
   DOM.analysisText.textContent = data.analysis || '';
-
-  // Strengths
   renderList(DOM.strengthsList, data.strengths);
-
-  // Considerations
   renderList(DOM.considerationsList, data.considerations);
 
-  // Kindred Voices
   DOM.kindredGrid.innerHTML = '';
   (data.kindredVoices || []).forEach(voice => {
     const card = document.createElement('div');
     card.className = 'kindred-card';
     card.innerHTML = `
       <p class="kindred-poet">${sanitize(voice.poet || '')}</p>
-      <p class="kindred-reason">${sanitize(voice.reason || '')}</p>
-    `;
+      <p class="kindred-reason">${sanitize(voice.reason || '')}</p>`;
     DOM.kindredGrid.appendChild(card);
   });
 }
@@ -382,8 +487,6 @@ function renderList(container, items) {
   });
 }
 
-// Basic XSS guard — textContent already protects most cases,
-// but sanitize is used for innerHTML slots
 function sanitize(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -396,44 +499,39 @@ function sanitize(str) {
 // ERROR TOAST
 // =====================================================
 
-let errorDismissTimer = null;
+let errorTimer = null;
 
 function showError(msg) {
   DOM.errorMessage.textContent = msg;
   DOM.errorToast.hidden = false;
-  clearTimeout(errorDismissTimer);
-  errorDismissTimer = setTimeout(dismissError, 7000);
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(dismissError, 7000);
 }
 
 function dismissError() {
   DOM.errorToast.hidden = true;
-  clearTimeout(errorDismissTimer);
+  clearTimeout(errorTimer);
 }
 
 // =====================================================
 // EVENT LISTENERS
 // =====================================================
 
-// Settings
 el('open-settings').addEventListener('click', openSettings);
 el('open-settings-inline').addEventListener('click', openSettings);
 el('close-settings').addEventListener('click', closeSettings);
 DOM.saveSettingsBtn.addEventListener('click', saveSettings);
 
-// Close modal on backdrop or Escape
 DOM.settingsModal.addEventListener('click', e => {
-  if (e.target === DOM.settingsModal || e.target.classList.contains('modal-backdrop')) {
-    closeSettings();
-  }
+  if (e.target === DOM.settingsModal || e.target.classList.contains('modal-backdrop')) closeSettings();
 });
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !DOM.settingsModal.hidden) closeSettings();
 });
 
-// Analyse
 DOM.analyseBtn.addEventListener('click', handleAnalyse);
 
-// Allow Ctrl/Cmd + Enter to submit from textarea
 DOM.poemInput.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault();
@@ -441,10 +539,7 @@ DOM.poemInput.addEventListener('keydown', e => {
   }
 });
 
-// Back to input
 el('back-btn').addEventListener('click', () => showView('input'));
-
-// Dismiss error
 el('dismiss-error').addEventListener('click', dismissError);
 
 // =====================================================

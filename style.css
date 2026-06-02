@@ -739,6 +739,47 @@ body::before {
   margin-left: 0.25rem;
 }
 
+/* ----- Provider toggle ----- */
+.provider-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 3px;
+  gap: 3px;
+}
+
+.provider-btn {
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius) - 1px);
+  color: var(--text-mid);
+  cursor: pointer;
+  font-family: var(--ff-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  padding: 0.5rem 0;
+  text-align: center;
+  transition: color var(--t) var(--ease), background var(--t) var(--ease);
+}
+
+.provider-btn:hover:not(.active) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.provider-btn.active {
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold-dim);
+}
+
+/* Hide a field-group (used for base-url when Anthropic is selected) */
+.field-group.hidden {
+  display: none;
+}
+
 .key-input-row {
   display: flex;
   gap: 0.5rem;

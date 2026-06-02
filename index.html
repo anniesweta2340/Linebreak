@@ -20,37 +20,63 @@
         <button class="modal-close" id="close-settings" aria-label="Close settings">✕</button>
       </div>
       <div class="modal-body">
+
+        <!-- Provider toggle -->
         <div class="field-group">
-          <label for="api-key-input">OpenAI API Key</label>
+          <label>Provider</label>
+          <div class="provider-toggle" id="provider-toggle">
+            <button class="provider-btn" data-provider="openai" type="button">OpenAI</button>
+            <button class="provider-btn" data-provider="anthropic" type="button">Anthropic</button>
+          </div>
+        </div>
+
+        <!-- OpenAI key -->
+        <div class="field-group">
+          <label for="openai-key-input">OpenAI API Key</label>
           <div class="key-input-row">
-            <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off" spellcheck="false">
-            <button id="toggle-key-visibility" class="icon-btn" aria-label="Toggle key visibility">
-              <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <input type="password" id="openai-key-input" placeholder="sk-…" autocomplete="off" spellcheck="false">
+            <button id="toggle-openai-key" class="icon-btn" type="button" aria-label="Toggle OpenAI key visibility">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
               </svg>
             </button>
           </div>
-          <p class="field-hint">Stored only in your browser's localStorage. Sent exclusively to the API endpoint you specify below.</p>
+          <p class="field-hint">Used when OpenAI is the active provider. Sent only to the endpoint configured below.</p>
         </div>
+
+        <!-- Anthropic key -->
+        <div class="field-group">
+          <label for="anthropic-key-input">Anthropic API Key</label>
+          <div class="key-input-row">
+            <input type="password" id="anthropic-key-input" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+            <button id="toggle-anthropic-key" class="icon-btn" type="button" aria-label="Toggle Anthropic key visibility">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <p class="field-hint">Used when Anthropic is the active provider. Sent directly to api.anthropic.com.</p>
+        </div>
+
+        <!-- Model (populated by JS based on provider) -->
         <div class="field-group">
           <label for="model-select">Model</label>
-          <select id="model-select">
-            <option value="gpt-4o">GPT-4o — best quality</option>
-            <option value="gpt-4o-mini">GPT-4o Mini — faster &amp; cheaper</option>
-            <option value="gpt-4-turbo">GPT-4 Turbo</option>
-            <option value="gpt-3.5-turbo">GPT-3.5 Turbo — budget</option>
-          </select>
+          <select id="model-select"></select>
         </div>
-        <div class="field-group">
+
+        <!-- Base URL — OpenAI only -->
+        <div class="field-group" id="base-url-group">
           <label for="base-url-input">API Base URL <span class="field-optional">(optional)</span></label>
           <input type="text" id="base-url-input" placeholder="https://api.openai.com/v1" spellcheck="false">
-          <p class="field-hint">Leave blank for OpenAI. Use a custom URL for compatible providers such as OpenRouter or Together AI.</p>
+          <p class="field-hint">Leave blank for OpenAI. Use for compatible providers such as OpenRouter or Together AI.</p>
         </div>
+
         <div class="modal-actions">
-          <button id="save-settings" class="btn-primary">
+          <button id="save-settings" class="btn-primary" type="button">
             <span id="save-label">Save Settings</span>
           </button>
         </div>
+
       </div>
     </div>
   </div>
